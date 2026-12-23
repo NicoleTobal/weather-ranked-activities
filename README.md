@@ -13,7 +13,7 @@ In the docs folder, the following files can be found:
 - [ADR_draft.txt](docs/ADR_draft.txt) -> the initial version of the ADR, containing many ideas I brainstormed and main decisions I thought, with the intention of iterating and improving it with Claude.
 - [ADR.md](docs/ADR.md) -> final version of the ADR, based on the following session with Claude: [https://claude.ai/share/6d7b02f3-0673-4339-81d7-3aa36fb48837](https://claude.ai/share/6d7b02f3-0673-4339-81d7-3aa36fb48837)
 
-From this three files, plus the exercise doc, the first version of the code was done using Claude Code with Opus 5.5 Max.
+From these three files, plus the exercise doc, the first version of the code was done, as well as following iterations, using Claude Code with Opus 5.5 Max. The session was exported to [claude-code-session.md](docs/calude-code-session.md).
 
 ## What it does
 
@@ -115,9 +115,9 @@ The ADR covers the design. These came up while writing the code:
 - **Missing values:** weather values must all be present, or the response is rejected and the stored forecast is used. Marine values can be empty (inland places). A missing water temperature counts as cold.
 - **A 0 from the sightseeing formula itself** (only in extreme weather) gets the message "Weather too poor for outdoor sightseeing.", because the spike has none for it.
 - **No marine forecast:** if the Marine API fails and nothing is stored, only surfing is affected. It scores 0 with "Sea forecast not available right now.", `marineUpdatedAt` is null, and the other activities are ranked as usual (see the ADR's Availability section).
-- **Retries:** network errors, timeouts, 5xx and 429 are retried twice with exponential backoff. Other 4xx answers and invalid bodies are not.
-- **Errors** have a code in `extensions.code`: `BAD_USER_INPUT`, `LOCATION_NOT_FOUND`, `UPSTREAM_UNAVAILABLE`, `TOO_MANY_REQUESTS` or `INTERNAL_SERVER_ERROR`.
-- **Limits:** searches are trimmed and must have 2 to 100 characters, and each IP can make 60 requests a minute.
+- **Retries:** network errors, timeouts, 5xx and 429 are retried twice with exponential backoff, and so is a body that is not JSON. Other 4xx answers, and JSON that does not match the expected format, are not.
+- **Errors** from the resolvers have a code in `extensions.code`: `BAD_USER_INPUT`, `LOCATION_NOT_FOUND`, `UPSTREAM_UNAVAILABLE`, `TOO_MANY_REQUESTS` or `INTERNAL_SERVER_ERROR`. A malformed query gets Apollo's own code instead, such as `GRAPHQL_VALIDATION_FAILED`.
+- **Limits:** searches are trimmed and must have 2 to 100 characters. Each IP can make 60 requests a minute to each query, so `location` and `activitiesRanking` are counted separately, and every field in a request counts as one.
 
 ## Known limitations
 
