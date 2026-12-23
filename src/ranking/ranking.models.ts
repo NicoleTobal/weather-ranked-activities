@@ -51,13 +51,15 @@ export class ActivitiesRankingModel {
   weatherUpdatedAt: Date;
 
   @Field(() => GraphQLISODateTime, {
-    description: 'When the marine forecast was last fetched from Open-Meteo.',
+    nullable: true,
+    description:
+      'When the marine forecast was last fetched from Open-Meteo. Null if it could not be fetched yet: surfing then scores 0 with a message, and the other activities are ranked as usual.',
   })
-  marineUpdatedAt: Date;
+  marineUpdatedAt: Date | null;
 
   @Field(() => [DayRankingModel], {
     description:
-      "Today and the next 6 days, in the location's time zone. If Open-Meteo is unavailable, only the days the stored forecast still covers.",
+      "Today and the next 6 days, in the location's time zone. If Open-Meteo is unavailable, only the days the stored weather forecast still covers.",
   })
   days: DayRankingModel[];
 }

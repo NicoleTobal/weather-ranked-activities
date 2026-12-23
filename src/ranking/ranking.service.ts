@@ -8,7 +8,7 @@ import { DEFAULT_SKILL_LEVEL } from '../scoring/scoring-config.js';
 export interface ActivitiesRanking {
   locationId: string;
   weatherUpdatedAt: Date;
-  marineUpdatedAt: Date;
+  marineUpdatedAt: Date | null;
   days: DayRanking[];
 }
 

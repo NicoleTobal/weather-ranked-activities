@@ -4,13 +4,15 @@
 
 type ActivitiesRanking {
   """
-  Today and the next 6 days, in the location's time zone. If Open-Meteo is unavailable, only the days the stored forecast still covers.
+  Today and the next 6 days, in the location's time zone. If Open-Meteo is unavailable, only the days the stored weather forecast still covers.
   """
   days: [DayRanking!]!
   locationId: ID!
 
-  """When the marine forecast was last fetched from Open-Meteo."""
-  marineUpdatedAt: DateTime!
+  """
+  When the marine forecast was last fetched from Open-Meteo. Null if it could not be fetched yet: surfing then scores 0 with a message, and the other activities are ranked as usual.
+  """
+  marineUpdatedAt: DateTime
 
   """When the weather forecast was last fetched from Open-Meteo."""
   weatherUpdatedAt: DateTime!

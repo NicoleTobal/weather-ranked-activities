@@ -35,7 +35,7 @@ export interface StoredForecast {
   weatherUpdatedAt: Date | null;
   /** Null when no marine rows are stored for the window. */
   marineUpdatedAt: Date | null;
-  /** Only the days with both weather and marine data stored. */
+  /** The days with a stored weather forecast. Hours without a stored marine forecast have `marine: null`. */
   days: DayForecast[];
 }
 
@@ -153,7 +153,10 @@ function oldestUpdate(rows: ReadonlyArray<{ updatedAt: Date }>): Date | null {
   );
 }
 
-/** Groups the rows by local day. A day is kept only when its weather and marine rows are all stored. */
+/**
+ * Groups the rows by local day. Every day with a weather forecast is kept: the marine
+ * forecast only matters for surfing, so a missing one leaves the hour's `marine` null.
+ */
 function toDays(
   hourly: ForecastHourly[],
   daily: ForecastDaily[],
@@ -161,22 +164,16 @@ function toDays(
 ): DayForecast[] {
   const marineByTime = new Map(marine.map((row) => [row.time.getTime(), row]));
   const hoursByDay = new Map<LocalDate, HourForecast[]>();
-  const incompleteDays = new Set<LocalDate>();
   for (const row of hourly) {
     const day = localDateFromDb(row.time);
-    const marineRow = marineByTime.get(row.time.getTime());
-    if (!marineRow) {
-      incompleteDays.add(day);
-      continue;
-    }
     const hours = hoursByDay.get(day) ?? [];
-    hours.push(toHour(row, marineRow));
+    hours.push(toHour(row, marineByTime.get(row.time.getTime())));
     hoursByDay.set(day, hours);
   }
   return daily.flatMap((row) => {
     const date = localDateFromDb(row.time);
     const hours = hoursByDay.get(date);
-    if (!hours || incompleteDays.has(date)) {
+    if (!hours) {
       return [];
     }
     return [
@@ -192,7 +189,10 @@ function toDays(
   });
 }
 
-function toHour(weather: ForecastHourly, marine: MarineHourly): HourForecast {
+function toHour(
+  weather: ForecastHourly,
+  marine: MarineHourly | undefined,
+): HourForecast {
   return {
     time: localDateTimeFromDb(weather.time),
     isDay: weather.isDay,
@@ -202,9 +202,13 @@ function toHour(weather: ForecastHourly, marine: MarineHourly): HourForecast {
     windSpeedKmh: weather.windSpeed10m,
     windDirectionDeg: weather.windDirection10m,
     windGustsKmh: weather.windGusts10m,
-    waveHeightM: marine.waveHeight,
-    swellPeriodS: marine.swellWavePeriod,
-    swellDirectionDeg: marine.swellWaveDirection,
-    seaSurfaceTemperatureC: marine.seaSurfaceTemperature,
+    marine: marine
+      ? {
+          waveHeightM: marine.waveHeight,
+          swellPeriodS: marine.swellWavePeriod,
+          swellDirectionDeg: marine.swellWaveDirection,
+          seaSurfaceTemperatureC: marine.seaSurfaceTemperature,
+        }
+      : null,
   };
 }

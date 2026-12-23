@@ -20,8 +20,14 @@ export function scoreSurfingHour(
 ): Score {
   const danger = dangerousWeather(hour);
   if (danger) return zero(danger);
+  if (!hour.marine) return zero('SEA_FORECAST_UNAVAILABLE');
 
-  const { waveHeightM, swellPeriodS, swellDirectionDeg } = hour;
+  const {
+    waveHeightM,
+    swellPeriodS,
+    swellDirectionDeg,
+    seaSurfaceTemperatureC,
+  } = hour.marine;
   if (
     waveHeightM === null ||
     swellPeriodS === null ||
@@ -58,8 +64,8 @@ export function scoreSurfingHour(
     ),
     // A missing water temperature counts as cold: the conservative choice.
     waterTemperature:
-      hour.seaSurfaceTemperatureC !== null &&
-      hour.seaSurfaceTemperatureC >= bands.waterTemperatureC.fullFrom
+      seaSurfaceTemperatureC !== null &&
+      seaSurfaceTemperatureC >= bands.waterTemperatureC.fullFrom
         ? FULL_SCORE
         : reducedScore,
   });

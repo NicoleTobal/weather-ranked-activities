@@ -57,7 +57,7 @@ describe('rankDay', () => {
 
   it('gives a day where every hour scored 0 the reason that applied to the most hours', () => {
     const hours = hoursOfDay('2026-12-23', (localHour) =>
-      localHour <= 11 ? { weatherCode: 95 } : { waveHeightM: 0.3 },
+      localHour <= 11 ? { weatherCode: 95 } : { marine: { waveHeightM: 0.3 } },
     );
     // 09:00 to 11:00 thunderstorm (3 hours), 12:00 to 17:00 small waves (6 hours).
     expect(scoreOf(rankDay(day({ hours }), options), Activity.SURFING)).toEqual(
@@ -112,10 +112,12 @@ describe('rankDay', () => {
 
   it('scores surfing 0 for an inland place', () => {
     const hours = hoursOfDay('2026-12-23', () => ({
-      waveHeightM: null,
-      swellPeriodS: null,
-      swellDirectionDeg: null,
-      seaSurfaceTemperatureC: null,
+      marine: {
+        waveHeightM: null,
+        swellPeriodS: null,
+        swellDirectionDeg: null,
+        seaSurfaceTemperatureC: null,
+      },
     }));
     expect(scoreOf(rankDay(day({ hours }), options), Activity.SURFING)).toEqual(
       {
@@ -124,5 +126,19 @@ describe('rankDay', () => {
         message: 'No sea near this place.',
       },
     );
+  });
+
+  it('still ranks the other activities when there is no marine forecast', () => {
+    const hours = hoursOfDay('2026-12-23', () => ({ marine: null }));
+    expect(rankDay(day({ hours }), options).activities).toEqual([
+      { activity: Activity.OUTDOOR_SIGHTSEEING, score: 100, message: null },
+      { activity: Activity.SKIING, score: 100, message: null },
+      { activity: Activity.INDOOR_SIGHTSEEING, score: 0, message: null },
+      {
+        activity: Activity.SURFING,
+        score: 0,
+        message: 'Sea forecast not available right now.',
+      },
+    ]);
   });
 });

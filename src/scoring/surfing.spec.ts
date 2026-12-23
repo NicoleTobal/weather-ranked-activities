@@ -1,12 +1,18 @@
-import { hour } from '../../test/support/forecast-builders.js';
-import type { HourForecast } from './forecast.js';
+import {
+  hour,
+  type HourOverrides,
+} from '../../test/support/forecast-builders.js';
 import type { ZeroReason } from './reasons.js';
 import { SURFING_BANDS } from './scoring-config.js';
-import { angleBetween, scoreSurfingHour } from './surfing.js';
+import {
+  angleBetween,
+  scoreSurfingHour,
+  type SurfingContext,
+} from './surfing.js';
 
 const bands = SURFING_BANDS.intermediate;
-const nearSea = { seaDistanceKm: 10, seaDistanceLimitKm: 25 };
-const score = (overrides: Partial<HourForecast>, context = nearSea) =>
+const nearSea: SurfingContext = { seaDistanceKm: 10, seaDistanceLimitKm: 25 };
+const score = (overrides: HourOverrides, context = nearSea) =>
   scoreSurfingHour(hour(overrides), context, bands);
 
 describe('scoreSurfingHour', () => {
@@ -14,12 +20,14 @@ describe('scoreSurfingHour', () => {
     // Swell from the west and wind from the east: offshore.
     expect(
       score({
-        waveHeightM: 1.2,
-        swellPeriodS: 8,
-        swellDirectionDeg: 270,
+        marine: {
+          waveHeightM: 1.2,
+          swellPeriodS: 8,
+          swellDirectionDeg: 270,
+          seaSurfaceTemperatureC: 12,
+        },
         windSpeedKmh: 15,
         windDirectionDeg: 90,
-        seaSurfaceTemperatureC: 12,
       }),
     ).toEqual({ score: 65, reason: null });
   });
@@ -28,18 +36,18 @@ describe('scoreSurfingHour', () => {
     expect(score({})).toEqual({ score: 100, reason: null });
   });
 
-  it.each([
-    ['wave height', { waveHeightM: 0.5 }, 85],
-    ['wave height', { waveHeightM: 0.89 }, 85],
-    ['wave height', { waveHeightM: 0.9 }, 100],
-    ['wave height', { waveHeightM: 1.5 }, 100],
-    ['swell period', { swellPeriodS: 6 }, 85],
-    ['swell period', { swellPeriodS: 9.9 }, 85],
-    ['swell period', { swellPeriodS: 10 }, 100],
-    ['swell period', { swellPeriodS: 13 }, 100],
-    ['swell period', { swellPeriodS: 13.1 }, 85],
-    ['water temperature', { seaSurfaceTemperatureC: 15 }, 100],
-    ['water temperature', { seaSurfaceTemperatureC: 14.9 }, 95],
+  it.each<[string, HourOverrides, number]>([
+    ['wave height', { marine: { waveHeightM: 0.5 } }, 85],
+    ['wave height', { marine: { waveHeightM: 0.89 } }, 85],
+    ['wave height', { marine: { waveHeightM: 0.9 } }, 100],
+    ['wave height', { marine: { waveHeightM: 1.5 } }, 100],
+    ['swell period', { marine: { swellPeriodS: 6 } }, 85],
+    ['swell period', { marine: { swellPeriodS: 9.9 } }, 85],
+    ['swell period', { marine: { swellPeriodS: 10 } }, 100],
+    ['swell period', { marine: { swellPeriodS: 13 } }, 100],
+    ['swell period', { marine: { swellPeriodS: 13.1 } }, 85],
+    ['water temperature', { marine: { seaSurfaceTemperatureC: 15 } }, 100],
+    ['water temperature', { marine: { seaSurfaceTemperatureC: 14.9 } }, 95],
   ])(
     'keeps the ADR band edges for %s (%o scores %s)',
     (_, overrides, expected) => {
@@ -48,7 +56,7 @@ describe('scoreSurfingHour', () => {
   );
 
   it('halves the wind score from 12 km/h offshore, and quarters it cross-shore or onshore', () => {
-    const swellFromWest = { swellDirectionDeg: 270 };
+    const swellFromWest = { marine: { swellDirectionDeg: 270 } };
     expect(score({ ...swellFromWest, windSpeedKmh: 11.9 }).score).toBe(100);
     // Wind from the east blows against the swell (180°): offshore.
     expect(
@@ -71,17 +79,18 @@ describe('scoreSurfingHour', () => {
   });
 
   it('counts a missing water temperature as cold', () => {
-    expect(score({ seaSurfaceTemperatureC: null }).score).toBe(95);
+    expect(score({ marine: { seaSurfaceTemperatureC: null } }).score).toBe(95);
   });
 
-  it.each<[Partial<HourForecast>, ZeroReason]>([
+  it.each<[HourOverrides, ZeroReason]>([
     [{ weatherCode: 95 }, 'THUNDERSTORM'],
     [{ windGustsKmh: 62 }, 'GALE'],
-    [{ waveHeightM: null }, 'NO_SEA'],
-    [{ swellPeriodS: null }, 'NO_SEA'],
-    [{ waveHeightM: 0.49 }, 'WAVES_TOO_SMALL'],
-    [{ waveHeightM: 1.51 }, 'WAVES_TOO_BIG'],
-    [{ swellPeriodS: 5.9 }, 'SWELL_TOO_SHORT'],
+    [{ marine: null }, 'SEA_FORECAST_UNAVAILABLE'],
+    [{ marine: { waveHeightM: null } }, 'NO_SEA'],
+    [{ marine: { swellPeriodS: null } }, 'NO_SEA'],
+    [{ marine: { waveHeightM: 0.49 } }, 'WAVES_TOO_SMALL'],
+    [{ marine: { waveHeightM: 1.51 } }, 'WAVES_TOO_BIG'],
+    [{ marine: { swellPeriodS: 5.9 } }, 'SWELL_TOO_SHORT'],
     [{ windSpeedKmh: 39 }, 'WIND_TOO_STRONG_FOR_SURFING'],
   ])('scores 0 when %o, because %s', (overrides, reason) => {
     expect(score(overrides)).toEqual({ score: 0, reason });
@@ -99,17 +108,26 @@ describe('scoreSurfingHour', () => {
 
   it('gives the reason with the highest priority when several apply', () => {
     expect(
-      score({ weatherCode: 96, windGustsKmh: 80, waveHeightM: 0.1 }).reason,
+      score({ weatherCode: 96, windGustsKmh: 80, marine: { waveHeightM: 0.1 } })
+        .reason,
     ).toBe('THUNDERSTORM');
+    // Without a marine forecast, nothing is known about the sea.
+    expect(score({ weatherCode: 95, marine: null }).reason).toBe(
+      'THUNDERSTORM',
+    );
+    expect(
+      score({ marine: null }, { seaDistanceKm: null, seaDistanceLimitKm: 25 })
+        .reason,
+    ).toBe('SEA_FORECAST_UNAVAILABLE');
     expect(
       score(
-        { waveHeightM: null },
+        { marine: { waveHeightM: null } },
         { seaDistanceKm: 40, seaDistanceLimitKm: 25 },
       ).reason,
     ).toBe('NO_SEA');
-    expect(score({ waveHeightM: 0.2, windSpeedKmh: 45 }).reason).toBe(
-      'WAVES_TOO_SMALL',
-    );
+    expect(
+      score({ marine: { waveHeightM: 0.2 }, windSpeedKmh: 45 }).reason,
+    ).toBe('WAVES_TOO_SMALL');
   });
 });
 

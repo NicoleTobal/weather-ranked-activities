@@ -1,6 +1,15 @@
 import type { LocalDate, LocalDateTime } from '../core/local-time.js';
 
-/** One hour of forecast at a location, with the weather and marine values together. */
+/** Marine values for one hour. They are null when the forecast has no sea data, as for inland places. */
+export interface MarineHour {
+  waveHeightM: number | null;
+  swellPeriodS: number | null;
+  /** Direction the swell comes from, in degrees. */
+  swellDirectionDeg: number | null;
+  seaSurfaceTemperatureC: number | null;
+}
+
+/** One hour of forecast at a location. */
 export interface HourForecast {
   time: LocalDateTime;
   isDay: boolean;
@@ -12,12 +21,8 @@ export interface HourForecast {
   /** Direction the wind comes from, in degrees. */
   windDirectionDeg: number;
   windGustsKmh: number;
-  /** The marine values are null when there is no sea forecast, as for inland places. */
-  waveHeightM: number | null;
-  swellPeriodS: number | null;
-  /** Direction the swell comes from, in degrees. */
-  swellDirectionDeg: number | null;
-  seaSurfaceTemperatureC: number | null;
+  /** Null when no marine forecast is stored for the hour, because the Marine API failed. */
+  marine: MarineHour | null;
 }
 
 /** One local day of forecast: its hours plus the daily values sightseeing uses. */

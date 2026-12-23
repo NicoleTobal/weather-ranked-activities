@@ -113,7 +113,7 @@ The ADR covers the design. These came up while writing the code:
 - **Time zone:** Open-Meteo is called with the location's stored time zone instead of `auto`, so "today" is the same day for the refresh check and for the data.
 - **Missing values:** weather values must all be present, or the response is rejected and the stored forecast is used. Marine values can be empty (inland places). A missing water temperature counts as cold.
 - **A 0 from the sightseeing formula itself** (only in extreme weather) gets the message "Weather too poor for outdoor sightseeing.", because the spike has none for it.
-- **Days returned:** a day is ranked only when both its weather and marine forecasts are stored.
+- **No marine forecast:** if the Marine API fails and nothing is stored, only surfing is affected. It scores 0 with "Sea forecast not available right now.", `marineUpdatedAt` is null, and the other activities are ranked as usual (see the ADR's Availability section).
 - **Retries:** network errors, timeouts, 5xx and 429 are retried twice with exponential backoff. Other 4xx answers and invalid bodies are not.
 - **Errors** have a code in `extensions.code`: `BAD_USER_INPUT`, `LOCATION_NOT_FOUND`, `UPSTREAM_UNAVAILABLE`, `TOO_MANY_REQUESTS` or `INTERNAL_SERVER_ERROR`.
 - **Limits:** searches are trimmed and must have 2 to 100 characters, and each IP can make 60 requests a minute.

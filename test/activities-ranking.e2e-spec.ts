@@ -22,7 +22,7 @@ const RANKING = /* GraphQL */ `
 interface Ranking {
   locationId: string;
   weatherUpdatedAt: string;
-  marineUpdatedAt: string;
+  marineUpdatedAt: string | null;
   days: Array<{
     date: string;
     activities: Array<{
@@ -175,9 +175,38 @@ describe('activitiesRanking', () => {
     ]);
   });
 
-  it('fails with UPSTREAM_UNAVAILABLE when Open-Meteo is down and nothing is stored', async () => {
+  it('fails with UPSTREAM_UNAVAILABLE when the weather forecast fails and nothing is stored', async () => {
     t.openMeteo.failing.set('forecast', 500);
     expect(await rankError(BARCELONA_ID)).toBe('UPSTREAM_UNAVAILABLE');
+  });
+
+  it('still ranks the other activities when the Marine API fails and nothing is stored', async () => {
+    t.openMeteo.failing.set('marine', 503);
+    const ranking = await rank();
+
+    expect(ranking.marineUpdatedAt).toBeNull();
+    expect(ranking.days).toHaveLength(7);
+    expect(summary(ranking)[0]).toBe(
+      '2026-12-23 OUTDOOR_SIGHTSEEING=78, INDOOR_SIGHTSEEING=22, SKIING=0 (Not enough snow.), SURFING=0 (Sea forecast not available right now.)',
+    );
+    for (const day of ranking.days) {
+      expect(day.activities).toContainEqual({
+        activity: 'SURFING',
+        score: 0,
+        message: 'Sea forecast not available right now.',
+      });
+    }
+
+    // Nothing is stored for the sea, so the next request tries again and recovers.
+    t.openMeteo.failing.delete('marine');
+    const recovered = await rank();
+    expect(recovered.marineUpdatedAt).toBe(START.toISOString());
+    expect(summary(recovered)[0]).toBe(
+      '2026-12-23 OUTDOOR_SIGHTSEEING=78, INDOOR_SIGHTSEEING=22, SURFING=16, SKIING=0 (Not enough snow.)',
+    );
+    // 3 failed attempts, then 1 that worked; the weather was only fetched once.
+    expect(t.openMeteo.callsTo('marine')).toHaveLength(4);
+    expect(t.openMeteo.callsTo('forecast')).toHaveLength(1);
   });
 
   it('reports LOCATION_NOT_FOUND for an id Open-Meteo does not know, without retrying', async () => {

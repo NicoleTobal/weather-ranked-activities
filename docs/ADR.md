@@ -76,7 +76,7 @@ Based on the spike, these decisions were taken. Where they differ from the spike
 - **Surfing and skiing are scored per hour:** each daylight hour gets a score, and the daily score is their average. This was decided because some values, such as wind direction, are hard to average.
 - **Sightseeing is scored per day:** both the indoor and outdoor scores use daily values.
 - **Dangerous weather:** every outdoor activity scores 0 when a thunderstorm (`weather_code` 95 or higher) or a gale (wind or gusts of 62 km/h or more) is forecast during daylight hours. For surfing and skiing, only the affected hours score 0. For outdoor sightseeing, the whole day does.
-- **Reasons:** every score of 0 for an outdoor activity comes with a short fixed message. When several conditions apply, dangerous weather comes first, then the [order listed in the spike](./Spike.md#all-activities-reasons-shown-with-a-score-of-0).
+- **Reasons:** every score of 0 for an outdoor activity comes with a short fixed message. When several conditions apply, dangerous weather comes first, then the [order listed in the spike](./Spike.md#all-activities-reasons-shown-with-a-score-of-0). One message is added right after dangerous weather: "Sea forecast not available right now.", when surfing has no marine forecast to use (see [Availability](#availability)).
 - **Ties:** activities with the same score are ordered alphabetically.
 
 ### Scoring tables
@@ -173,7 +173,7 @@ For now there is no login. If one is added, we would also need authentication an
 
 ## Availability
 
-If Open-Meteo returns errors or timeouts, the request is retried with backoff, except for a 400, which means that the request itself is wrong. If it still fails, the service returns the days that the stored forecast still covers, together with the time of its last update. It only returns an error when there is nothing stored to use.
+If Open-Meteo returns errors or timeouts, the request is retried with backoff, except for a 400, which means that the request itself is wrong. If it still fails, the service returns the days that the stored weather forecast still covers, together with the time of its last update. It only returns an error when there is no weather forecast stored, because every activity needs it. The marine forecast only matters for surfing: without it, surfing scores 0 with a message and the other activities are ranked as usual.
 
 A rate limit is also added to the API, to prevent a high rate of requests from affecting our app and the calls to Open-Meteo.
 

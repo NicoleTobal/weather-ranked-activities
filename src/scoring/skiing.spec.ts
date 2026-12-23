@@ -1,10 +1,12 @@
-import { hour } from '../../test/support/forecast-builders.js';
-import type { HourForecast } from './forecast.js';
+import {
+  hour,
+  type HourOverrides,
+} from '../../test/support/forecast-builders.js';
 import type { ZeroReason } from './reasons.js';
 import { SKIING_BANDS } from './scoring-config.js';
 import { scoreSkiingHour } from './skiing.js';
 
-const score = (overrides: Partial<HourForecast>) =>
+const score = (overrides: HourOverrides) =>
   scoreSkiingHour(hour(overrides), SKIING_BANDS.intermediate);
 
 describe('scoreSkiingHour', () => {
@@ -53,7 +55,7 @@ describe('scoreSkiingHour', () => {
     });
   });
 
-  it.each<[Partial<HourForecast>, ZeroReason]>([
+  it.each<[HourOverrides, ZeroReason]>([
     [{ weatherCode: 99 }, 'THUNDERSTORM'],
     [{ windSpeedKmh: 62 }, 'GALE'],
     [{ windGustsKmh: 70 }, 'GALE'],

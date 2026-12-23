@@ -17,7 +17,8 @@ import { distanceKm } from './sea-distance.js';
 export interface Forecast {
   seaDistanceKm: number | null;
   weatherUpdatedAt: Date;
-  marineUpdatedAt: Date;
+  /** Null when no marine forecast could be fetched yet. Surfing then scores 0 with a message. */
+  marineUpdatedAt: Date | null;
   days: DayForecast[];
 }
 
@@ -35,8 +36,9 @@ export class ForecastService {
   /**
    * The forecast for today and the next 6 days at the location. The weather and marine
    * data are each fetched again first if they are too old or do not cover those days.
-   * When Open-Meteo fails, the stored data is used for the days it still covers, and
-   * the call only fails when nothing is left (docs/ADR.md, "Availability").
+   * When Open-Meteo fails, the stored data is used for the days it still covers. Only a
+   * missing weather forecast fails the call, since every activity needs it: without a
+   * marine forecast, only surfing is affected (docs/ADR.md, "Availability").
    */
   async getForecast(location: Location): Promise<Forecast> {
     const now = this.clock.now();
@@ -59,7 +61,7 @@ export class ForecastService {
 
     const { days, seaDistanceKm, weatherUpdatedAt, marineUpdatedAt } =
       await this.repository.load(location.id, window);
-    if (days.length === 0 || !weatherUpdatedAt || !marineUpdatedAt) {
+    if (days.length === 0 || !weatherUpdatedAt) {
       throw new UpstreamUnavailableError();
     }
     return { days, seaDistanceKm, weatherUpdatedAt, marineUpdatedAt };

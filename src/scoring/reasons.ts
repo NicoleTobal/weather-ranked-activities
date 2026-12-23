@@ -1,10 +1,12 @@
 /**
  * Why an outdoor activity scored 0, in priority order: when several apply, dangerous
- * weather comes first, then the order of docs/Spike.md ("reasons shown with a score of 0").
+ * weather comes first, then a missing sea forecast, then the order of docs/Spike.md
+ * ("reasons shown with a score of 0").
  */
 export const ZERO_REASONS = [
   'THUNDERSTORM',
   'GALE',
+  'SEA_FORECAST_UNAVAILABLE',
   'NO_SEA',
   'SEA_FORECAST_TOO_FAR',
   'WAVES_TOO_SMALL',
@@ -22,6 +24,9 @@ export type ZeroReason = (typeof ZERO_REASONS)[number];
 export const ZERO_REASON_MESSAGES: Record<ZeroReason, string> = {
   THUNDERSTORM: 'Thunderstorm forecast.',
   GALE: 'Gale-force wind forecast.',
+  // Not in the spike. The Marine API failed and nothing is stored, so only surfing is
+  // affected (docs/ADR.md, "Availability").
+  SEA_FORECAST_UNAVAILABLE: 'Sea forecast not available right now.',
   NO_SEA: 'No sea near this place.',
   SEA_FORECAST_TOO_FAR: 'No reliable sea forecast near this place.',
   WAVES_TOO_SMALL: 'Waves too small.',
