@@ -13,7 +13,7 @@ In the docs folder, the following files can be found:
 - [ADR_draft.txt](docs/ADR_draft.txt) -> the initial version of the ADR, containing many ideas I brainstormed and main decisions I thought, with the intention of iterating and improving it with Claude.
 - [ADR.md](docs/ADR.md) -> final version of the ADR, based on the following session with Claude: [https://claude.ai/share/6d7b02f3-0673-4339-81d7-3aa36fb48837](https://claude.ai/share/6d7b02f3-0673-4339-81d7-3aa36fb48837)
 
-From these three files, plus the exercise doc, the first version of the code was done, as well as following iterations, using Claude Code with Opus 5.5 Max. The session was exported to [claude-code-session.md](docs/calude-code-session.md).
+From these three files, plus the exercise doc, the first version of the code was done, as well as following iterations, using Claude Code with Opus 5.5 Max. The session was exported to [claude-code-session.md](docs/claude-code-session.md).
 
 ## What it does
 
