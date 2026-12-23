@@ -94,6 +94,7 @@ npm run test:e2e
 
 - **Unit tests** (`src/**/*.spec.ts`) cover the scoring rules, with the examples from the spike, plus the refresh rules and the Open-Meteo client.
 - **Integration tests** (`test/*.e2e-spec.ts`) run both queries against Postgres, with Open-Meteo replaced by saved real responses. They need the database from `docker compose up -d --wait`; set `TEST_DATABASE_URL` to use another one.
+- **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the lint, the type check and both test suites on every push to `main` and every pull request, with its own Postgres.
 
 ## Code layout
 
@@ -126,4 +127,4 @@ Besides the ones in the ADR:
 - **Rate limit storage:** it is kept in memory, so several instances would need a shared store such as Redis.
 - **Open-Meteo terms:** the free API is for non-commercial use, and the data needs attribution (CC BY 4.0), which the client app would show.
 - `npm audit`**:** the remaining findings are in the Prisma CLI, fixed only in Prisma 8, and in a version of `@graphql-tools/utils` that Apollo Server 5 pins. That one affects `@defer` and `@stream`, which this API does not use.
-- **Not done yet:** a Dockerfile for the app, CI and monitoring.
+- **Not done yet:** a Dockerfile for the app, and monitoring.
