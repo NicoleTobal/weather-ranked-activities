@@ -1,0 +1,201 @@
+Context
+
+As mentioned in the exercise, the idea is to build a service that would allow a user to know how good the weather conditions will be for the next 7 days for these activities: skiing, surfing, outdoor sightseeing and insight sightseeing.Before any solution is thought, I will state some of the questions that either require investigation or definition from a product manager, which in this case I will write an assumption.
+
+1. What is the main purpose of this solution? Which metric we should consider?
+
+Assumption: We will imagine that the purpose is to improve the general user travel experience, for example if this is integrated within a travel app, to increase adoption and loyalty. So the main focus should be to have something simple, that works fast and allows the user to plan his trip. Something worth to mention, is that the same way weather apps are not 100% accurate, the same will happen with this service, but the idea will be to just recommend to the user. Also for now we will stick to a general ranking of these four activities, but each activity could be a feature of it's own, for example, in the case of surfing, suggesting the best beaches for that day. This will be expanded in the improvements section.
+
+2. How are the cities or towns going to be sent in the input? Is it going to be a string with a format like "City/Town, Region, Country"? or just the city/town plain string that could match to different results?
+
+Assumption: What would be most easy for the user is to have a search input, where just by typing the city or town he would be able to see all the matches, and select the specific one he wants. After clicking on this specific city/town he will be able to see the activities ranked. Later in the solution, it will be explained how it will be achieved.
+
+3. For investigation: what are the best weather conditions for each of this four activities? and what elements do Open-Meteo provide to rank them? What known limitations the solution will have?
+
+Investigation results are written down on the Spike file.
+
+3. How is the ranking defined? is it going to be numerical or with words such as "good", "excellent", etc? And if the ranking is per day, how do we know if the weather conditions for that activity are better at certain hour?
+
+Assumption: The ranking will be displayed numerical, as shown in the spike file. Intermediate level for skiing and surfing will be considered for now, leaving the possibility of potentially showing by different levels of expertise. Regarding the ranking, it will be done in average per day for this solution, but giving the possibility of showing for different hours in a future. In the solution section, it will be mentioned how the ranking logic will work based on the spike.
+
+Solution proposed
+
+A Node.js and NestJS service, with a monolith architecture, that consists of two endpoints:
+- query location($search: String!) : this endpoint receives a search string and returns all the cities or towns that match. For now it returns the same data as the one retrieved by Open Meteo Geocoding API.
+- query activitiesRanking($locationId: ID!): it receives the id previously returned by the Open Meteo Geocoding API, and retrieves the ranking of surfing, skiing, outdoor sightseeing and indoor sightseeing based on the forecast for the next 7 days. For this, it fetches the coordinates for the given id using the same geolocation API, and then uses the Open Meteo Weather Forecast and Marine Forecast APIs to retrieve the forecast for the next 7 days. After this, it stores the relevant values, calculates a score on each of the seven days for each of the activities, and returns the results.
+
+Ranking logic
+
+Based on the spike, these decisions were taken:
+- Surfing optimal conditions depend on the expertise level, but intermediate will be considered as default (in a future this should be changed)
+- A limit of 25km was stablished so that surfing is only considered in a radius of that size from the location's coordinates. This will be a configurable value so it can be adjusted in a future
+- When dangerous weather (retrieved in the weather_code variable of Open Meteo response) is forecast, every outdoor activity scores 0
+- Every score of 0 comes with a short fixed message. When several conditions apply, dangerous weather comes first, then the order below
+- for surfing and skiing, score will be calculated hourly during daylight hours and daily score will be an average if those scores. This decision was taken because it is hard to average some of the values, such as wind direction
+- for indoor and outdoor sightseeing, score will be calculated for the full day
+
+The proposed scoring tables are the following:
+
+Surfing:
+- Variable	Weight	Full score (100)	Reduced score	Score zero
+- Wave height (m)	30%	0.9 to 1.5	50: 0.5 to 0.9	Below 0.5, or above 1.5
+- Swell period (s)	30%	10 to 13	50: 6 to 10, or above 13	Below 6
+- Wind (speed and angle to the swell)	30%	Up to 11 km/h, any direction	50: 12 to 38 km/h offshore (angle above 120°); 25: 12 to 38 km/h cross-shore or onshore	39 km/h or more
+- Water temperature (°C)	10%	15 or more	50: below 15	None
+- Dangerous weather	Not weighted	Not forecast	None	Forecast
+
+Skiing:
+- Variable	Weight	Full score (100)	Reduced score (50)	Score zero
+- Snow depth (cm)	30%	50 or more	20 to 50	Below 20
+- Wind speed (km/h)	30%	0 to 19	20 to 53	54 or more
+- Visibility	30%	No fog forecast	Fog forecast	None
+- Air temperature (°C)	10%	-6 to -1	-25 to -6, or above -1	Below -25
+- Dangerous weather	Not weighted	Not forecast	None	Forecast
+
+For outdoor sightseeing the following equation will be used: Score = 4T + 2C + 3R + W (where temperature counts 40%, rain 30%, cloud 20% and wind 10%).
+
+For indoor sightseeing we will just calculate in the following way: 100 - score of outdoor sightseeing. 
+
+The variables needed from open meteo are:
+
+Surfing:
+Variable	Service	Field
+Swell height, period, direction	Marine	swell_wave_height, swell_wave_period, swell_wave_direction
+Total wave height	Marine	wave_height
+Water temperature	Marine	sea_surface_temperature
+Tide (approximate)	Marine	sea_level_height_msl
+Wind speed and direction	Forecast	wind_speed_10m, wind_direction_10m
+Thunderstorms	Forecast	weather_code
+
+Skiing:
+Snow depth	snow_depth	m (multiply by 100 for cm)
+Air temperature	temperature_2m	°C
+Wind speed	wind_speed_10m	km/h by default
+Fog	weather_code 45 or 48	World Meteorological Organization (WMO) code
+
+Outdoor sightseeing:
+Effective temperature (substitute)	apparent_temperature_max
+Cloud cover	cloud_cover_mean
+Rain	precipitation_sum
+Wind	wind_speed_10m_mean
+
+This solution was made like in order to keep it simple, but in theory it should be defined together with a product manager, and probably dedicating more investigation time to each variable. So basically these are some of the trade-offs that were now accepted:
+- Hard cut-off instead of smooth scoring, for example 1.5m waves score 100 but 1.51m score 0
+- By choosing only daylight hours, a storm at night causing problems with the lifts at a ski resort wouldn't be considered
+- Natural disasters are not considered for this version since there is no single source and it is required to connect to other APIs
+- Skiing is analyzed base on weather conditions, but it doesn't confirm if there are ski resorts or not. This could be worked on another version, by storing a ski resort list and checking if the city has any
+
+Data model:
+
+For storing the data, a PostgresSQL database will be used with Prisma orm, where we store for now these three tables:
+
+Location
+- id (PK)
+- external_id
+- latitude
+- longitude
+
+Forecast_hourly
+- id (PK)
+- time
+- weather_code
+- wind_speed_10m
+- wind_direction_10m
+- snow_depth
+- temperature_2m
+- wind_speed_10m
+- weather_code
+- apparent_temperature_max
+- cloud_cover_mean
+- precipitation_sum
+- wind_speed_10m_mean
+- updated_at
+- location_id (FK)
+
+Forecast_daily
+- id (PK)
+- time
+- apparent_temperature_max
+- cloud_cover_mean
+- precipitation_sum
+- wind_speed_10m_mean
+
+Marine_
+- id (PK)
+- swell_wave_height
+- swell_wave_period
+- swell_wave_direction
+- wave_height
+- sea_surface_temperature
+- sea_level_height_msl
+- updated_at
+- location_id (FK)
+
+We will store the locations with an internal id, and store the Open Meteo id separately (external_id), allowing us to migrate to another tool if we need it in a future.
+
+Also after 7 days, if a same latitude and longitude are requested, the data is re-fetched from the API and updated in the database. Two limitations of this are:
+- the data would refresh, but not exactly when forecast truly updates. the Open Meteo models refresh the data from time to time, to keep up to date with changes in forecast. Some models update every 6hs, some others every1-3hs. If we want to truly update when this happens, we would need to pin a specific model and add extra logic to check on the model metadata, so for now will stay with this limitation.
+- historical data wouldn't be kept in our DB. If this is truly needed, we could still add the new data (instead of updating existing values), but at the same time this is not 100% necessary, as this data could also be retrieved by the historical forecast API of Open Meteo (this is also explained in the "Improvements section").
+
+We won't persist the scores for now, since these can be calculated when requested, and the complexity of the code will be just O(n), being n=168 hours. Scores could be persisted if for example in a future we would like to analyze historic values, but as we mentioned before, this could also be achieved even without persistence.
+
+Security:
+
+The main security aspect we need to consider is validating information, since we are going to receive data from both the user and an API. The search input should be a string containing only alphabetical characters (no city or town contains numbers), so this should be sanitized. As for the id, it should be numeric. Regarding Open Meteo, we should validate that the API response matches to the types defined in their docs.
+
+For now there's no login data, but if at some point a login is added to this specific service, we would also need to take authentication and authorization security measures.
+
+Data integrity:
+
+If for some reason the insert or update of data to the DB fails, this should be rolled back, keeping the last state of the database.
+
+Availability:
+
+If Open Meteo returns errors or timeouts, a retry with backoff will be used. If it still fails, then an error will be returned by the endpoint. Also in order to prevent our app getting a high rate of requests, and so affecting also the API calls, we will add a limit to the endpoints.
+
+Error handling:
+
+All logic will have error handling. For custom errors a common global exception filter could be created.
+
+Latency/Performance:
+
+As Open Meteo specifies, a typical forecast request for a single location returns in under 10 ms, and they have servers operating in Europe and North America. But from our infrastructure point of view, the app should also be hosted in servers in different parts of the world to keep this low latency. In terms of code performance, right now the logic for calculating scores is simple, but if this gets more complex some other strategies may be needed to improve performance, such as using workers or splitting work into chunks.
+
+Test-ability:
+
+All logic will have unit tests, while adding also integration tests testing both endpoints together with the database.
+
+Monitoring and observability:
+
+For now, grafana and datadog will be user, giving main relevance to the following metrics:
+- latency
+- request rate
+- error rate
+- nodejs related metrics
+
+Rollout:
+
+Because this service is new it doesn't need any feature flag.
+
+Alternatives thoughts
+
+- One single endpoint: the main reason this was discarded is that we run the risk of a user selecting a city or town that doesn't match the one he wants
+- Using Redis as DB: this idea was quite solid with the solution proposed, but it's tradeoffs are that it completely discards the possibility of persisting forecast data or scores for historical data (as redis works mainly in memory, and many tweaks would be needed for this), and that the data would be unstructured, not being able to separate the location related data to the forecast one as done in the relational database, preventing good scalability if the app grows.
+
+Improvements for a future
+
+- Add an MCP server, so as to connect this solution, for example, with Claude.
+- Add product metrics measuring tool (but this also depends on which exact metrics we want to track).
+- A filter query param could be added to the endpoint, selecting only the activities relevant for the user, or a query param for the amount of days he wants to see the forecast (the maximum allowed by Open Meteo is 16). In that case, Marine Forecast API requests wouldn't run if surfing is filtered out.
+- Return also ranking by hour, or have a separate endpoint that does that (for example to be displayed on a separate screen). This can easily be achieved with surfing and skiing, but for sightseeing we are using daily forecast values, so this logic would need to be changed.
+- In skiing and surfing, return also ranking per level of expertise
+- Take into consideration natural disaster alerts, which requires connecting to other APIs.
+- Store ski resorts list to exclude cities or towns with snow but no ski resorts.
+- Return a better description together with the score: this could be done by having a small knowledge base (storing vectored data), and passing the necessary context according to the forecast values to an LLM. This could be even combined with the approach of the scoring by hour, to suggest the best hour to do certain activity.
+- Store rankings/scores for analytical purposes, for example, to suggest best places to do certain activities and in which moment of the year. This could also be achieved without storing, by first fetching the stored weather data (and retrieving from the historical forecast data from Open Meteo if missing), but it would take some time to run a script that would calculate the scorings.
+- Add a feedback service, to see how accurate the ranking was for the user and see if any adjustments to the logic are needed.
+- Allow the user to set up their own optimal conditions for each activity
+- Go further on each activity, for example suggesting the best ski resort where to ski from a given city or town.
+- In the case of this service being integrated to a trip planner app, once a trip is added and supposing that this sends an event to an event bus, this event could be consumed by this service to immediately fetch the forecast data before the endpoint is even called.
+
+

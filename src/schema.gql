@@ -1,0 +1,93 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+type ActivitiesRanking {
+  """
+  Today and the next 6 days, in the location's time zone. If Open-Meteo is unavailable, only the days the stored forecast still covers.
+  """
+  days: [DayRanking!]!
+  locationId: ID!
+
+  """When the marine forecast was last fetched from Open-Meteo."""
+  marineUpdatedAt: DateTime!
+
+  """When the weather forecast was last fetched from Open-Meteo."""
+  weatherUpdatedAt: DateTime!
+}
+
+enum Activity {
+  INDOOR_SIGHTSEEING
+  OUTDOOR_SIGHTSEEING
+  SKIING
+  SURFING
+}
+
+type ActivityScore {
+  activity: Activity!
+
+  """
+  Why an outdoor activity scored 0, or a safety warning for indoor sightseeing when dangerous weather is forecast.
+  """
+  message: String
+
+  """From 0 (worst) to 100 (best)."""
+  score: Int!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type DayRanking {
+  """
+  The four activities, best first. Activities with the same score are in alphabetical order.
+  """
+  activities: [ActivityScore!]!
+
+  """Local date at the location, YYYY-MM-DD."""
+  date: String!
+}
+
+"""A city or town from the Open-Meteo Geocoding API."""
+type Location {
+  country: String
+
+  """ISO 3166-1 alpha-2 country code."""
+  countryCode: String
+
+  """GeoNames id of the place. Pass it to `activitiesRanking`."""
+  id: ID!
+  latitude: Float!
+  longitude: Float!
+  name: String!
+  population: Int
+
+  """First-level region, such as a state or province."""
+  region: String
+
+  """Second-level region, such as a county."""
+  subregion: String
+
+  """IANA time zone, such as Europe/Madrid."""
+  timezone: String!
+}
+
+type Query {
+  """
+  How good each of the next 7 days is for surfing, skiing, outdoor sightseeing and indoor sightseeing at a location.
+  """
+  activitiesRanking(
+    """Id of a location returned by the `location` query."""
+    locationId: ID!
+  ): ActivitiesRanking!
+
+  """
+  Cities and towns matching the search text, for the user to pick one. Other kinds of places, such as airports, are left out.
+  """
+  location(
+    """Name of the city or town, 2 to 100 characters."""
+    search: String!
+  ): [Location!]!
+}

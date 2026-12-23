@@ -1,0 +1,85 @@
+// Data model from docs/ADR.md ("Data model"). Weather and marine columns keep the
+// names of the Open-Meteo fields; Prisma fields are their camelCase versions.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A city or town, saved the first time its ranking is requested.
+model Location {
+  id            Int    @id @default(autoincrement())
+  /// GeoNames id returned by the Open-Meteo Geocoding API.
+  externalId    Int    @unique @map("external_id")
+  latitude      Float
+  longitude     Float
+  /// IANA time zone, for example Europe/Madrid. Forecast times are stored in this local time.
+  timezone      String
+  /// Distance to the sea cell used by the marine forecast. Null until the marine forecast is first fetched.
+  seaDistanceKm Float? @map("sea_distance_km")
+
+  forecastHourly ForecastHourly[]
+  forecastDaily  ForecastDaily[]
+  marineHourly   MarineHourly[]
+
+  @@map("location")
+}
+
+model ForecastHourly {
+  locationId       Int      @map("location_id")
+  /// Local wall-clock time, exactly as Open-Meteo returns it (no time zone).
+  time             DateTime @db.Timestamp(0)
+  isDay            Boolean  @map("is_day")
+  weatherCode      Int      @map("weather_code")
+  temperature2m    Float    @map("temperature_2m")
+  /// Metres.
+  snowDepth        Float    @map("snow_depth")
+  windSpeed10m     Float    @map("wind_speed_10m")
+  windDirection10m Float    @map("wind_direction_10m")
+  windGusts10m     Float    @map("wind_gusts_10m")
+  updatedAt        DateTime @map("updated_at") @db.Timestamptz(3)
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([locationId, time])
+  @@map("forecast_hourly")
+}
+
+model ForecastDaily {
+  locationId             Int      @map("location_id")
+  /// Local date.
+  time                   DateTime @db.Date
+  apparentTemperatureMax Float    @map("apparent_temperature_max")
+  cloudCoverMean         Float    @map("cloud_cover_mean")
+  precipitationSum       Float    @map("precipitation_sum")
+  windSpeed10mMean       Float    @map("wind_speed_10m_mean")
+  updatedAt              DateTime @map("updated_at") @db.Timestamptz(3)
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([locationId, time])
+  @@map("forecast_daily")
+}
+
+/// Inland places also get rows, with empty values, so the Marine API is not called on every request.
+model MarineHourly {
+  locationId            Int      @map("location_id")
+  /// Local wall-clock time, exactly as Open-Meteo returns it (no time zone).
+  time                  DateTime @db.Timestamp(0)
+  waveHeight            Float?   @map("wave_height")
+  swellWavePeriod       Float?   @map("swell_wave_period")
+  swellWaveDirection    Float?   @map("swell_wave_direction")
+  seaSurfaceTemperature Float?   @map("sea_surface_temperature")
+  updatedAt             DateTime @map("updated_at") @db.Timestamptz(3)
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([locationId, time])
+  @@map("marine_hourly")
+}

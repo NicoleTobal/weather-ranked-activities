@@ -1,0 +1,32 @@
+import type { LocalDate, LocalDateTime } from '../core/local-time.js';
+
+/** One hour of forecast at a location, with the weather and marine values together. */
+export interface HourForecast {
+  time: LocalDateTime;
+  isDay: boolean;
+  /** WMO weather code. */
+  weatherCode: number;
+  temperatureC: number;
+  snowDepthM: number;
+  windSpeedKmh: number;
+  /** Direction the wind comes from, in degrees. */
+  windDirectionDeg: number;
+  windGustsKmh: number;
+  /** The marine values are null when there is no sea forecast, as for inland places. */
+  waveHeightM: number | null;
+  swellPeriodS: number | null;
+  /** Direction the swell comes from, in degrees. */
+  swellDirectionDeg: number | null;
+  seaSurfaceTemperatureC: number | null;
+}
+
+/** One local day of forecast: its hours plus the daily values sightseeing uses. */
+export interface DayForecast {
+  date: LocalDate;
+  hours: HourForecast[];
+  /** Daily feels-like maximum, our substitute for the index's effective temperature. */
+  apparentTemperatureMaxC: number;
+  cloudCoverMeanPct: number;
+  precipitationSumMm: number;
+  windSpeedMeanKmh: number;
+}
