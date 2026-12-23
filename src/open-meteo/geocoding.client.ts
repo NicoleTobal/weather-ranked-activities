@@ -11,6 +11,8 @@ import {
 
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1';
 const SEARCH_RESULTS = 10;
+/** Names come back in this language when Open-Meteo has them. Only English for now (docs/ADR.md, "Future improvements"). */
+const SEARCH_LANGUAGE = 'en';
 
 /** A city or town from the Geocoding API. */
 export interface Place {
@@ -38,7 +40,7 @@ export class GeocodingClient {
     url.search = new URLSearchParams({
       name,
       count: String(SEARCH_RESULTS),
-      language: 'en',
+      language: SEARCH_LANGUAGE,
       format: 'json',
     }).toString();
     const { results = [] } = await this.http.getJson(

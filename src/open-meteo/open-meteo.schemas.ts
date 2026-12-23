@@ -6,9 +6,9 @@ import { z } from 'zod';
 
 const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
-const values = z.array(z.number());
+const numericValues = z.array(z.number());
 /** Marine values are null for inland places. */
-const nullableValues = z.array(z.number().nullable());
+const nullableNumericValues = z.array(z.number().nullable());
 
 type Columns = { time: readonly unknown[] } & Record<
   string,
@@ -62,19 +62,19 @@ export const hourlyWeatherColumns = z.object({
   time: z.array(localDateTime),
   is_day: z.array(z.union([z.literal(0), z.literal(1)])),
   weather_code: z.array(z.number().int()),
-  temperature_2m: values,
-  snow_depth: values,
-  wind_speed_10m: values,
-  wind_direction_10m: values,
-  wind_gusts_10m: values,
+  temperature_2m: numericValues,
+  snow_depth: numericValues,
+  wind_speed_10m: numericValues,
+  wind_direction_10m: numericValues,
+  wind_gusts_10m: numericValues,
 });
 
 export const dailyWeatherColumns = z.object({
   time: z.array(localDate),
-  apparent_temperature_max: values,
-  cloud_cover_mean: values,
-  precipitation_sum: values,
-  wind_speed_10m_mean: values,
+  apparent_temperature_max: numericValues,
+  cloud_cover_mean: numericValues,
+  precipitation_sum: numericValues,
+  wind_speed_10m_mean: numericValues,
 });
 
 export const weatherResponseSchema = z.object({
@@ -102,10 +102,10 @@ export type WeatherResponse = z.output<typeof weatherResponseSchema>;
 
 export const hourlyMarineColumns = z.object({
   time: z.array(localDateTime),
-  wave_height: nullableValues,
-  swell_wave_period: nullableValues,
-  swell_wave_direction: nullableValues,
-  sea_surface_temperature: nullableValues,
+  wave_height: nullableNumericValues,
+  swell_wave_period: nullableNumericValues,
+  swell_wave_direction: nullableNumericValues,
+  sea_surface_temperature: nullableNumericValues,
 });
 
 export const marineResponseSchema = z.object({

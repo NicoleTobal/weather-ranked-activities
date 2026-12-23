@@ -197,6 +197,7 @@ Besides the ski resort list and the natural disaster alerts mentioned above:
 - **Ranking by hour:** easy for surfing and skiing, but the logic for sightseeing would need to change.
 - **Levels of expertise** for skiing and surfing, and later letting users set their own optimal conditions.
 - **Filters** by activity and number of days. Open-Meteo allows up to 16 days for [weather](https://open-meteo.com/en/docs) but only 8 for [marine](https://open-meteo.com/en/docs/marine-weather-api).
+- **Multiple languages:** the [Geocoding API](https://open-meteo.com/en/docs/geocoding-api) can return place names in other languages, but for now the search always asks for English. The messages that come with the scores would need translations too.
 - **User feedback,** to see how accurate the ranking was.
 - **Fetching ahead of time:** in a trip planner app, adding a trip could trigger the fetch before the query is even called.
 

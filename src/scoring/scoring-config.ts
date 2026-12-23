@@ -87,7 +87,7 @@ export const SKIING_BANDS: Record<SkillLevel, SkiingBands> = {
 
 /** Zeroes every outdoor activity (docs/ADR.md, "Dangerous weather"). */
 export const DANGEROUS_WEATHER = {
-  /** WMO codes 95, 96 and 99 are thunderstorms. */
+  /** WMO codes 95 to 99 are thunderstorms; Open-Meteo returns 95, 96 and 99. */
   thunderstormFromWeatherCode: 95,
   /** Beaufort force 8, checked against both sustained wind and gusts. */
   galeFromKmh: 62,
